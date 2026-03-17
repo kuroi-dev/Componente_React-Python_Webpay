@@ -1,0 +1,150 @@
+"""Controlador / Servicio de transacciones Webpay."""
+
+import logging
+from datetime import datetime
+
+from sqlalchemy.orm import Session
+from transbank.webpay.webpay_plus.transaction import Transaction as WebpayTransaction
+from transbank.common.integration_type import IntegrationType
+
+from .config import get_settings
+from .models import Transaction
+from .schemas import (
+    CreateTransactionRequest,
+    CreateTransactionResponse,
+    ConfirmTransactionRequest,
+    ConfirmTransactionResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _get_webpay_tx() -> WebpayTransaction:
+    """Configura y retorna una instancia de transacción Webpay."""
+    settings = get_settings()
+
+    tx = WebpayTransaction()
+
+    if settings.ENVIRONMENT == "production":
+        tx.configure_for_production(settings.COMMERCE_CODE, settings.API_KEY)
+    else:
+        tx.configure_for_integration(settings.COMMERCE_CODE, settings.API_KEY)
+
+    return tx
+
+
+def create_transaction(
+    data: CreateTransactionRequest, db: Session
+) -> CreateTransactionResponse:
+    """
+    Crea una transacción en Webpay y persiste en BD.
+
+    1. Registra la transacción con estado CREATED.
+    2. Llama al SDK de Transbank para obtener token y URL.
+    3. Actualiza el token en BD.
+    """
+    # Persistir en BD
+    db_transaction = Transaction(
+        buy_order=data.buy_order,
+        session_id=data.session_id,
+        amount=data.amount,
+        return_url=data.return_url,
+        status="CREATED",
+    )
+    db.add(db_transaction)
+    db.commit()
+    db.refresh(db_transaction)
+
+    logger.info(
+        "Creando transacción Webpay: buy_order=%s amount=%s",
+        data.buy_order,
+        data.amount,
+    )
+
+    # Crear transacción en Transbank
+    tx = _get_webpay_tx()
+    response = tx.create(
+        buy_order=data.buy_order,
+        session_id=data.session_id,
+        amount=data.amount,
+        return_url=data.return_url,
+    )
+
+    # Actualizar token en BD
+    db_transaction.token = response["token"]
+    db_transaction.status = "PENDING"
+    db.commit()
+
+    logger.info(
+        "Transacción creada: buy_order=%s token=%s",
+        data.buy_order,
+        response["token"][:16] + "...",
+    )
+
+    return CreateTransactionResponse(
+        token=response["token"],
+        url=response["url"],
+    )
+
+
+def confirm_transaction(
+    data: ConfirmTransactionRequest, db: Session
+) -> ConfirmTransactionResponse:
+    """
+    Confirma una transacción en Webpay y actualiza en BD.
+
+    1. Llama al SDK de Transbank para confirmar el token.
+    2. Actualiza la transacción en BD con los datos de la respuesta.
+    """
+    logger.info("Confirmando transacción: token=%s", data.token[:16] + "...")
+
+    # Confirmar en Transbank
+    tx = _get_webpay_tx()
+    response = tx.commit(token=data.token)
+
+    # Buscar transacción en BD
+    db_transaction = (
+        db.query(Transaction).filter(Transaction.token == data.token).first()
+    )
+
+    status = "AUTHORIZED" if response.get("response_code", -1) == 0 else "REJECTED"
+
+    if db_transaction:
+        db_transaction.status = status
+        db_transaction.authorization_code = str(
+            response.get("authorization_code", "")
+        )
+        db_transaction.card_number = response.get(
+            "card_detail", {}
+        ).get("card_number", "")
+        db_transaction.transaction_date = (
+            datetime.fromisoformat(response["transaction_date"])
+            if response.get("transaction_date")
+            else None
+        )
+        db_transaction.payment_type = response.get("payment_type_code", "")
+        db_transaction.installments_number = response.get(
+            "installments_number", 0
+        )
+        db_transaction.vci = response.get("vci", "")
+        db_transaction.response_code = response.get("response_code")
+        db.commit()
+
+    logger.info(
+        "Transacción confirmada: buy_order=%s status=%s",
+        response.get("buy_order", "N/A"),
+        status,
+    )
+
+    return ConfirmTransactionResponse(
+        status=status,
+        amount=response.get("amount", 0),
+        authorization_code=str(response.get("authorization_code", "")),
+        buy_order=response.get("buy_order", ""),
+        session_id=response.get("session_id", ""),
+        card_number=response.get("card_detail", {}).get("card_number", ""),
+        transaction_date=response.get("transaction_date", ""),
+        payment_type=response.get("payment_type_code", ""),
+        installments_number=response.get("installments_number", 0),
+        vci=response.get("vci", ""),
+    )

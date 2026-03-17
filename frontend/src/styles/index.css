@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --wpay-primary: #E4002B;
+  --wpay-secondary: #1A1A2E;
+  --wpay-success: #10B981;
+  --wpay-error: #EF4444;
+  --wpay-bg: #FFFFFF;
+  --wpay-text: #1F2937;
+}
