@@ -1,57 +1,55 @@
 import type { WebpayTheme } from "../types";
 
 /**
- * Lee una variable de entorno compatible con Vite y CRA.
- * - Vite: import.meta.env.VITE_*
- * - CRA:  process.env.REACT_APP_*
- */
-function getEnv(viteName: string, craName: string): string | undefined {
-  // Vite
-  if (typeof import.meta !== "undefined" && (import.meta as any).env) {
-    return (import.meta as any).env[viteName] as string | undefined;
-  }
-  // CRA / Node
-  if (typeof process !== "undefined" && process.env) {
-    return process.env[craName];
-  }
-  return undefined;
-}
-
-/**
  * Configuración de UI leída desde variables de entorno.
  * Solo maneja: API URL, logo, colores, textos y return URL.
  * Los datos de transacción se pasan siempre vía payload JSON.
  */
+
+// Vite reemplaza import.meta.env.VITE_* de forma estática.
+// Acceso dinámico (bracket notation) no funciona → se lee cada variable directamente.
+const env = {
+  apiUrl: import.meta.env.VITE_WEBPAY_API_URL as string | undefined,
+  logoUrl: import.meta.env.VITE_WEBPAY_LOGO_URL as string | undefined,
+  logoSize: import.meta.env.VITE_WEBPAY_LOGO_SIZE as string | undefined,
+  returnUrl: import.meta.env.VITE_WEBPAY_RETURN_URL as string | undefined,
+  buttonText: import.meta.env.VITE_WEBPAY_BUTTON_TEXT as string | undefined,
+  title: import.meta.env.VITE_WEBPAY_TITLE as string | undefined,
+  primaryColor: import.meta.env.VITE_WEBPAY_PRIMARY_COLOR as string | undefined,
+  secondaryColor: import.meta.env.VITE_WEBPAY_SECONDARY_COLOR as string | undefined,
+  successColor: import.meta.env.VITE_WEBPAY_SUCCESS_COLOR as string | undefined,
+  errorColor: import.meta.env.VITE_WEBPAY_ERROR_COLOR as string | undefined,
+  bgColor: import.meta.env.VITE_WEBPAY_BG_COLOR as string | undefined,
+  textColor: import.meta.env.VITE_WEBPAY_TEXT_COLOR as string | undefined,
+};
+
 export const envConfig = {
-  /** URL del backend API */
   get apiUrl(): string {
-    return getEnv("VITE_WEBPAY_API_URL", "REACT_APP_WEBPAY_API_URL") ?? "http://localhost:8000";
+    return env.apiUrl || "undefined";
   },
-  /** URL del logo */
-  get logoUrl(): string | undefined {
-    return getEnv("VITE_WEBPAY_LOGO_URL", "REACT_APP_WEBPAY_LOGO_URL") || undefined;
+  get logoUrl(): string {
+    return env.logoUrl || "undefined";
   },
-  /** URL de retorno tras pago */
+  get logoSize(): number {
+    return parseInt(env.logoSize || "40", 10);
+  },
   get returnUrl(): string {
-    return getEnv("VITE_WEBPAY_RETURN_URL", "REACT_APP_WEBPAY_RETURN_URL") ?? window.location.href;
+    return env.returnUrl || "undefined";
   },
-  /** Texto del botón de pago */
   get buttonText(): string {
-    return getEnv("VITE_WEBPAY_BUTTON_TEXT", "REACT_APP_WEBPAY_BUTTON_TEXT") ?? "Pagar con Webpay";
+    return env.buttonText || "undefined";
   },
-  /** Título del componente */
   get title(): string {
-    return getEnv("VITE_WEBPAY_TITLE", "REACT_APP_WEBPAY_TITLE") ?? "Pago Webpay";
+    return env.title || "undefined";
   },
-  /** Tema visual */
   get theme(): WebpayTheme {
     return {
-      primaryColor: getEnv("VITE_WEBPAY_PRIMARY_COLOR", "REACT_APP_WEBPAY_PRIMARY_COLOR"),
-      secondaryColor: getEnv("VITE_WEBPAY_SECONDARY_COLOR", "REACT_APP_WEBPAY_SECONDARY_COLOR"),
-      successColor: getEnv("VITE_WEBPAY_SUCCESS_COLOR", "REACT_APP_WEBPAY_SUCCESS_COLOR"),
-      errorColor: getEnv("VITE_WEBPAY_ERROR_COLOR", "REACT_APP_WEBPAY_ERROR_COLOR"),
-      backgroundColor: getEnv("VITE_WEBPAY_BG_COLOR", "REACT_APP_WEBPAY_BG_COLOR"),
-      textColor: getEnv("VITE_WEBPAY_TEXT_COLOR", "REACT_APP_WEBPAY_TEXT_COLOR"),
+      primaryColor: env.primaryColor,
+      secondaryColor: env.secondaryColor,
+      successColor: env.successColor,
+      errorColor: env.errorColor,
+      backgroundColor: env.bgColor,
+      textColor: env.textColor,
     };
   },
 };

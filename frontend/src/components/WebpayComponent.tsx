@@ -47,6 +47,8 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
   // Datos de transacción desde el payload JSON
   const { buyOrder, sessionId, amount, items, customerName } = payload;
 
+  console.log(envConfig);
+
   // Configuración UI desde variables de entorno
   const apiUrl = envConfig.apiUrl;
   const logoUrl = envConfig.logoUrl;
@@ -111,6 +113,7 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
           window.location.href = `${data.url}?token_ws=${data.token}`;
         },
         onError: (err) => {
+          console.error("[Webpay] Error en la transacción:", err.message);
           dispatch(setError(err.message));
           onError?.(err);
         },
@@ -132,12 +135,13 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
       style={themeToVars(theme)}
     >
       {/* Header */}
-      <div className="wpay-mb-5 wpay-flex wpay-items-center wpay-justify-center wpay-gap-3">
+      <div className="wpay-mb-5 wpay-flex wpay-flex-col wpay-items-center wpay-justify-center wpay-gap-2">
         {logoUrl && (
           <img
             src={logoUrl}
             alt="Logo"
-            className="wpay-h-10 wpay-w-auto wpay-object-contain"
+            style={{ height: `${envConfig.logoSize}px` }}
+            className="wpay-w-auto wpay-object-contain"
           />
         )}
         <h3 className="wpay-text-lg wpay-font-bold">{title}</h3>
@@ -238,7 +242,9 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
           <p className="wpay-text-lg wpay-font-semibold wpay-text-[var(--wpay-error)]">
             Error en el pago
           </p>
-          <p className="wpay-mt-1 wpay-text-sm wpay-text-gray-500">{error}</p>
+          <p className="wpay-mt-1 wpay-text-sm wpay-text-gray-500">
+            Existe un problema con uno o más artículos de tu lista.
+          </p>
           <button
             onClick={handleRetry}
             className="wpay-mt-4 wpay-rounded-lg wpay-border wpay-border-gray-300 wpay-px-6 wpay-py-2 wpay-text-sm wpay-font-medium wpay-transition-colors hover:wpay-bg-gray-50"
@@ -267,6 +273,9 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
       )}
 
       {/* Footer seguridad */}
+      <p className="wpay-mt-2 wpay-text-center wpay-text-xs wpay-text-gray-400">
+        Orden: {payload.buyOrder} | Sesión: {payload.sessionId}
+      </p>
       <div className="wpay-mt-6 wpay-flex wpay-items-center wpay-justify-center wpay-gap-1 wpay-text-xs wpay-text-gray-400">
         <svg className="wpay-h-3 wpay-w-3" fill="currentColor" viewBox="0 0 20 20">
           <path
@@ -277,6 +286,10 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
         </svg>
         Pago seguro con Transbank Webpay
       </div>
+      
+      <p className="wpay-mt-2 wpay-text-center wpay-text-xs wpay-text-gray-400">
+        Power by <a href="https://www.apofis.cl" target="_blank" rel="noopener noreferrer">Apofis</a>
+      </p>
     </div>
   );
 };

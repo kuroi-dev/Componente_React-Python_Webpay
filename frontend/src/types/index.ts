@@ -39,8 +39,6 @@ export interface CreateTransactionRequest {
   session_id: string;
   amount: number;
   items: { sku: string; quantity: number }[];
-  amount: number;
-  items: { sku: string; quantity: number }[];
   return_url: string;
 }
 
@@ -61,9 +59,7 @@ export interface WebpayTheme {
   fontFamily?: string;
 }
 
-/** ItSKU del producto (identificador único en el backend) */
-  sku: string;
-  /** em de producto en la orden */
+/** Item de producto en la orden */
 export interface WebpayProductItem {
   /** SKU del producto (identificador único en el backend) */
   sku: string;
@@ -84,8 +80,8 @@ export interface WebpayProductItem {
 export interface WebpayPayload {
   /** Identificador único de la orden de compra */
   buyOrder: string;
-  /** Identificade la compra (obligatorio: con SKU para validación en backend) */
-  itemsnId: string;
+  /** Identificador de sesión */
+  sessionId: string;
   /** Monto total a pagar (CLP) */
   amount: number;
   /** Productos de la compra (obligatorio: con SKU para validación en backend) */
