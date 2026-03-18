@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 from transbank.webpay.webpay_plus.transaction import Transaction as WebpayTransaction
 from transbank.common.integration_type import IntegrationType
+from transbank.common.options import WebpayOptions
 
 from .config import get_settings
 from .models import Transaction
@@ -23,14 +24,19 @@ def _get_webpay_tx() -> WebpayTransaction:
     """Configura y retorna una instancia de transacción Webpay."""
     settings = get_settings()
 
-    tx = WebpayTransaction()
+    integration_type = (
+        IntegrationType.LIVE
+        if settings.ENVIRONMENT == "production"
+        else IntegrationType.TEST
+    )
 
-    if settings.ENVIRONMENT == "production":
-        tx.configure_for_production(settings.COMMERCE_CODE, settings.API_KEY)
-    else:
-        tx.configure_for_integration(settings.COMMERCE_CODE, settings.API_KEY)
+    options = WebpayOptions(
+        commerce_code=settings.COMMERCE_CODE,
+        api_key=settings.API_KEY,
+        integration_type=integration_type,
+    )
 
-    return tx
+    return WebpayTransaction(options)
 
 
 def create_transaction(
