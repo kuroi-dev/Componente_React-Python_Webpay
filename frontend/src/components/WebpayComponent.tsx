@@ -37,27 +37,23 @@ function themeToVars(theme?: WebpayTheme): CSSProperties {
 /*  Componente interno (consume Redux + React Query)                   */
 /* ------------------------------------------------------------------ */
 const WebpayInner: React.FC<WebpayComponentProps> = ({
-  apiUrl: apiUrlProp,
-  logoUrl: logoUrlProp,
-  theme: themeProp,
-  buyOrder,
-  sessionId,
-  amount,
-  returnUrl: returnUrlProp,
-  buttonText = "Pagar con Webpay",
+  payload,
   onSuccess,
   onError,
   onCancel,
   showDetails = true,
   className = "",
 }) => {
-  // Props con fallback a variables de entorno
-  const apiUrl = apiUrlProp ?? envConfig.apiUrl;
-  const logoUrl = logoUrlProp ?? envConfig.logoUrl;
-  const returnUrl = returnUrlProp ?? envConfig.returnUrl;
-  const theme = themeProp
-    ? { ...envConfig.theme, ...themeProp }
-    : envConfig.theme;
+  // Datos de transacción desde el payload JSON
+  const { buyOrder, sessionId, amount, items, customerName } = payload;
+
+  // Configuración UI desde variables de entorno
+  const apiUrl = envConfig.apiUrl;
+  const logoUrl = envConfig.logoUrl;
+  const returnUrl = envConfig.returnUrl;
+  const buttonText = envConfig.buttonText;
+  const title = envConfig.title;
+  const theme = envConfig.theme;
 
   const dispatch = useDispatch<AppDispatch>();
   const { status, transactionResult, error } = useSelector(
@@ -143,25 +139,64 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
             className="wpay-h-10 wpay-w-auto wpay-object-contain"
           />
         )}
-        <h3 className="wpay-text-lg wpay-font-bold">Pago Webpay</h3>
+        <h3 className="wpay-text-lg wpay-font-bold">{title}</h3>
       </div>
 
-      {/* Monto */}
-      <div className="wpay-mb-6 wpay-text-center">
-        <p className="wpay-text-sm wpay-text-gray-500">Total a pagar</p>
-        <p className="wpay-text-3xl wpay-font-bold wpay-text-[var(--wpay-primary)]">
-          ${amount.toLocaleString("es-CL")}
+      {/* Cliente */}
+      {customerName && (
+        <p className="wpay-mb-2 wpay-text-center wpay-text-sm wpay-text-gray-500">
+          Cliente: <span className="wpay-font-medium wpay-text-gray-700">{customerName}</span>
         </p>
-      </div>
+      )}
 
-      {/* Estado: idle → botón */}
+      {/* Detalle de productos */}
+      {items && items.length > 0 && (
+        <div className="wpay-mb-4 wpay-rounded-lg wpay-border wpay-border-gray-100 wpay-bg-gray-50 wpay-p-3 wpay-text-sm">
+          {items.map((item, i) => (
+            <div key={i} className="wpay-flex wpay-items-center wpay-justify-between wpay-py-1">
+              <span className="wpay-text-gray-600">
+                {item.name} {item.quantity > 1 && <span className="wpay-text-gray-400">x{item.quantity}</span>}
+              </span>
+              <span className="wpay-font-medium wpay-text-gray-800">
+                ${(item.unitPrice * item.quantity).toLocaleString("es-CL")}
+              </span>
+            </div>
+          ))}
+          <div className="wpay-mt-1 wpay-border-t wpay-border-gray-200 wpay-pt-1 wpay-flex wpay-justify-between wpay-font-semibold">
+            <span>Total</span>
+            <span className="wpay-text-[var(--wpay-primary)]">${amount.toLocaleString("es-CL")}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Monto (solo si no hay items) */}
+      {(!items || items.length === 0) && (
+        <div className="wpay-mb-6 wpay-text-center">
+          <p className="wpay-text-sm wpay-text-gray-500">Total a pagar</p>
+          <p className="wpay-text-3xl wpay-font-bold wpay-text-[var(--wpay-primary)]">
+            ${amount.toLocaleString("es-CL")}
+          </p>
+        </div>
+      )}
+
+      {/* Estado: idle → botón pagar + volver */}
       {status === "idle" && (
-        <button
-          onClick={handlePay}
-          className="wpay-w-full wpay-rounded-lg wpay-bg-[var(--wpay-primary)] wpay-px-6 wpay-py-3 wpay-text-base wpay-font-semibold wpay-text-white wpay-transition-all hover:wpay-opacity-90 focus:wpay-outline-none focus:wpay-ring-2 focus:wpay-ring-[var(--wpay-primary)] focus:wpay-ring-offset-2 active:wpay-scale-[0.98]"
-        >
-          {buttonText}
-        </button>
+        <div className="wpay-flex wpay-flex-col wpay-gap-3">
+          <button
+            onClick={handlePay}
+            className="wpay-w-full wpay-rounded-lg wpay-bg-[var(--wpay-primary)] wpay-px-6 wpay-py-3 wpay-text-base wpay-font-semibold wpay-text-white wpay-transition-all hover:wpay-opacity-90 focus:wpay-outline-none focus:wpay-ring-2 focus:wpay-ring-[var(--wpay-primary)] focus:wpay-ring-offset-2 active:wpay-scale-[0.98]"
+          >
+            {buttonText}
+          </button>
+          {onCancel && (
+            <button
+              onClick={onCancel}
+              className="wpay-w-full wpay-rounded-lg wpay-border wpay-border-gray-300 wpay-px-6 wpay-py-2.5 wpay-text-sm wpay-font-medium wpay-text-gray-600 wpay-transition-colors hover:wpay-bg-gray-50"
+            >
+              Volver
+            </button>
+          )}
+        </div>
       )}
 
       {/* Estado: cargando */}

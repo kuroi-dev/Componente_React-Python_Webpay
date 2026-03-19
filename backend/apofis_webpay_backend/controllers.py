@@ -104,16 +104,43 @@ def confirm_transaction(
     """
     logger.info("Confirmando transacción: token=%s", data.token[:16] + "...")
 
-    # Confirmar en Transbank
-    tx = _get_webpay_tx()
-    response = tx.commit(token=data.token)
-
-    # Buscar transacción en BD
+    # Buscar transacción ORIGINAL en BD (con el monto registrado al crear)
     db_transaction = (
         db.query(Transaction).filter(Transaction.token == data.token).first()
     )
 
+    if not db_transaction:
+        raise ValueError(
+            f"Transacción no encontrada para token {data.token[:16]}..."
+        )
+
+    # Confirmar en Transbank
+    tx = _get_webpay_tx()
+    response = tx.commit(token=data.token)
+
     status = "AUTHORIZED" if response.get("response_code", -1) == 0 else "REJECTED"
+
+    # ── VALIDACIÓN DE SEGURIDAD: comparar monto ──────────────────────
+    # El monto que Transbank confirma debe coincidir con el que se
+    # registró originalmente al crear la transacción.
+    # Esto previene manipulación del monto desde el frontend.
+    confirmed_amount = response.get("amount", 0)
+    if status == "AUTHORIZED" and confirmed_amount != db_transaction.amount:
+        logger.critical(
+            "ALERTA SEGURIDAD: Monto manipulado detectado. "
+            "buy_order=%s monto_original=%.2f monto_confirmado=%.2f",
+            db_transaction.buy_order,
+            db_transaction.amount,
+            confirmed_amount,
+        )
+        db_transaction.status = "AMOUNT_MISMATCH"
+        db.commit()
+        raise ValueError(
+            f"Monto no coincide: se esperaba ${db_transaction.amount} "
+            f"pero Transbank confirmó ${confirmed_amount}. "
+            "Transacción rechazada por seguridad."
+        )
+    # ─────────────────────────────────────────────────────────────────
 
     if db_transaction:
         db_transaction.status = status

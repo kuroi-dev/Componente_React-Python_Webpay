@@ -18,19 +18,32 @@ function getEnv(viteName: string, craName: string): string | undefined {
 }
 
 /**
- * Configuración por defecto leída desde variables de entorno.
- * Los props pasados al componente siempre tienen prioridad.
+ * Configuración de UI leída desde variables de entorno.
+ * Solo maneja: API URL, logo, colores, textos y return URL.
+ * Los datos de transacción se pasan siempre vía payload JSON.
  */
 export const envConfig = {
+  /** URL del backend API */
   get apiUrl(): string {
     return getEnv("VITE_WEBPAY_API_URL", "REACT_APP_WEBPAY_API_URL") ?? "http://localhost:8000";
   },
+  /** URL del logo */
   get logoUrl(): string | undefined {
     return getEnv("VITE_WEBPAY_LOGO_URL", "REACT_APP_WEBPAY_LOGO_URL") || undefined;
   },
+  /** URL de retorno tras pago */
   get returnUrl(): string {
     return getEnv("VITE_WEBPAY_RETURN_URL", "REACT_APP_WEBPAY_RETURN_URL") ?? window.location.href;
   },
+  /** Texto del botón de pago */
+  get buttonText(): string {
+    return getEnv("VITE_WEBPAY_BUTTON_TEXT", "REACT_APP_WEBPAY_BUTTON_TEXT") ?? "Pagar con Webpay";
+  },
+  /** Título del componente */
+  get title(): string {
+    return getEnv("VITE_WEBPAY_TITLE", "REACT_APP_WEBPAY_TITLE") ?? "Pago Webpay";
+  },
+  /** Tema visual */
   get theme(): WebpayTheme {
     return {
       primaryColor: getEnv("VITE_WEBPAY_PRIMARY_COLOR", "REACT_APP_WEBPAY_PRIMARY_COLOR"),

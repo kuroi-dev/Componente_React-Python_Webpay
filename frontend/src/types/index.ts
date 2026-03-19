@@ -58,24 +58,43 @@ export interface WebpayTheme {
   fontFamily?: string;
 }
 
+/** Item de producto en la orden */
+export interface WebpayProductItem {
+  /** Nombre del producto o servicio */
+  name: string;
+  /** Descripción (opcional) */
+  description?: string;
+  /** Cantidad */
+  quantity: number;
+  /** Precio unitario */
+  unitPrice: number;
+}
+
+/**
+ * JSON payload que se envía al componente con todos los datos de la transacción.
+ * Este es el objeto que se pasa a openWebpay() o al componente.
+ */
+export interface WebpayPayload {
+  /** Identificador único de la orden de compra */
+  buyOrder: string;
+  /** Identificador de sesión */
+  sessionId: string;
+  /** Monto total a pagar (CLP) */
+  amount: number;
+  /** Productos o ítems de la compra (opcional, para mostrar detalle) */
+  items?: WebpayProductItem[];
+  /** Nombre del cliente (opcional) */
+  customerName?: string;
+  /** Email del cliente (opcional) */
+  customerEmail?: string;
+  /** Datos adicionales que el consumidor quiera adjuntar */
+  metadata?: Record<string, unknown>;
+}
+
 /** Props del componente principal */
 export interface WebpayComponentProps {
-  /** URL base del backend API (default: env VITE_WEBPAY_API_URL) */
-  apiUrl?: string;
-  /** URL del logo a mostrar (default: env VITE_WEBPAY_LOGO_URL) */
-  logoUrl?: string;
-  /** Tema personalizable (default: env VITE_WEBPAY_*_COLOR) */
-  theme?: WebpayTheme;
-  /** Datos del pedido */
-  buyOrder: string;
-  /** ID de sesión */
-  sessionId: string;
-  /** Monto a pagar */
-  amount: number;
-  /** URL de retorno tras pago (default: env VITE_WEBPAY_RETURN_URL) */
-  returnUrl?: string;
-  /** Texto del botón de pago */
-  buttonText?: string;
+  /** JSON con los datos de la transacción */
+  payload: WebpayPayload;
   /** Callback al éxito */
   onSuccess?: (data: ConfirmTransactionResponse) => void;
   /** Callback al error */
