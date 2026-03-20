@@ -33,11 +33,14 @@ export interface ConfirmTransactionResponse {
   vci: string;
 }
 
-/** Datos para crear transacción */
+/** Datos para crear transacción (backend valida SKUs contra sus precios) */
 export interface CreateTransactionRequest {
   buy_order: string;
   session_id: string;
   amount: number;
+  items: { sku: string; quantity: number }[];
+  amount: number;
+  items: { sku: string; quantity: number }[];
   return_url: string;
 }
 
@@ -58,8 +61,12 @@ export interface WebpayTheme {
   fontFamily?: string;
 }
 
-/** Item de producto en la orden */
+/** ItSKU del producto (identificador único en el backend) */
+  sku: string;
+  /** em de producto en la orden */
 export interface WebpayProductItem {
+  /** SKU del producto (identificador único en el backend) */
+  sku: string;
   /** Nombre del producto o servicio */
   name: string;
   /** Descripción (opcional) */
@@ -77,12 +84,12 @@ export interface WebpayProductItem {
 export interface WebpayPayload {
   /** Identificador único de la orden de compra */
   buyOrder: string;
-  /** Identificador de sesión */
-  sessionId: string;
+  /** Identificade la compra (obligatorio: con SKU para validación en backend) */
+  itemsnId: string;
   /** Monto total a pagar (CLP) */
   amount: number;
-  /** Productos o ítems de la compra (opcional, para mostrar detalle) */
-  items?: WebpayProductItem[];
+  /** Productos de la compra (obligatorio: con SKU para validación en backend) */
+  items: WebpayProductItem[];
   /** Nombre del cliente (opcional) */
   customerName?: string;
   /** Email del cliente (opcional) */

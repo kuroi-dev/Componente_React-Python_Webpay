@@ -1,9 +1,33 @@
 """Modelos SQLAlchemy para persistencia de transacciones."""
 
-from sqlalchemy import Column, String, Integer, DateTime, Float
+from sqlalchemy import Column, String, Integer, DateTime, Float, Boolean
 from sqlalchemy.sql import func
 
 from .database import Base
+
+
+class Product(Base):
+    """Producto registrado con su precio real.
+
+    Esta tabla es la fuente de verdad para los precios.
+    El backend valida que los precios enviados por el frontend
+    coincidan con los precios reales de esta tabla.
+    """
+
+    __tablename__ = "products"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    sku = Column(String(64), unique=True, nullable=False, index=True)
+    name = Column(String(256), nullable=False)
+    price = Column(Float, nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    def __repr__(self) -> str:
+        return f"<Product(sku={self.sku}, name={self.name}, price={self.price})>"
 
 
 class Transaction(Base):

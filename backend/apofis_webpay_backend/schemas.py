@@ -2,13 +2,25 @@
 
 from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 
 # ── Request Schemas ──────────────────────────────────────────────────
 
+class OrderItem(BaseModel):
+    """Item de la orden con SKU para validación de precios."""
+
+    sku: str = Field(..., min_length=1, max_length=64, description="SKU del producto")
+    quantity: int = Field(..., gt=0, description="Cantidad")
+
+
 class CreateTransactionRequest(BaseModel):
-    """Datos necesarios para crear una transacción."""
+    """Datos para iniciar el pago.
+
+    El frontend envía los SKUs, cantidades y el amount total.
+    El backend valida que el amount coincida con los precios reales
+    de la tabla de productos.
+    """
 
     buy_order: str = Field(
         ..., min_length=1, max_length=64, description="Orden de compra única"
@@ -16,7 +28,10 @@ class CreateTransactionRequest(BaseModel):
     session_id: str = Field(
         ..., min_length=1, max_length=64, description="ID de sesión"
     )
-    amount: float = Field(..., gt=0, description="Monto a cobrar (CLP)")
+    amount: float = Field(..., gt=0, description="Monto total enviado por el frontend (CLP)")
+    items: List[OrderItem] = Field(
+        ..., min_length=1, description="Lista de productos (SKU + cantidad)"
+    )
     return_url: str = Field(
         ..., min_length=1, max_length=512, description="URL de retorno"
     )

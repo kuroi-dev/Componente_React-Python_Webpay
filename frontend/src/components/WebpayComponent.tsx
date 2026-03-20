@@ -101,6 +101,7 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
         buy_order: buyOrder,
         session_id: sessionId,
         amount,
+        items: items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
         return_url: returnUrl,
       },
       {
@@ -115,7 +116,7 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
         },
       }
     );
-  }, [dispatch, createTx, buyOrder, sessionId, amount, returnUrl, onError]);
+  }, [dispatch, createTx, buyOrder, sessionId, amount, items, returnUrl, onError]);
 
   /* ---- Reintentar ---- */
   const handleRetry = useCallback(() => {
@@ -150,8 +151,8 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
       )}
 
       {/* Detalle de productos */}
-      {items && items.length > 0 && (
-        <div className="wpay-mb-4 wpay-rounded-lg wpay-border wpay-border-gray-100 wpay-bg-gray-50 wpay-p-3 wpay-text-sm">
+      <div className="wpay-mb-4 wpay-rounded-lg wpay-border wpay-border-gray-100 wpay-bg-gray-50 wpay-p-3 wpay-text-sm">
+        <div className="wpay-max-h-[140px] wpay-overflow-y-auto">
           {items.map((item, i) => (
             <div key={i} className="wpay-flex wpay-items-center wpay-justify-between wpay-py-1">
               <span className="wpay-text-gray-600">
@@ -162,22 +163,12 @@ const WebpayInner: React.FC<WebpayComponentProps> = ({
               </span>
             </div>
           ))}
-          <div className="wpay-mt-1 wpay-border-t wpay-border-gray-200 wpay-pt-1 wpay-flex wpay-justify-between wpay-font-semibold">
-            <span>Total</span>
-            <span className="wpay-text-[var(--wpay-primary)]">${amount.toLocaleString("es-CL")}</span>
-          </div>
         </div>
-      )}
-
-      {/* Monto (solo si no hay items) */}
-      {(!items || items.length === 0) && (
-        <div className="wpay-mb-6 wpay-text-center">
-          <p className="wpay-text-sm wpay-text-gray-500">Total a pagar</p>
-          <p className="wpay-text-3xl wpay-font-bold wpay-text-[var(--wpay-primary)]">
-            ${amount.toLocaleString("es-CL")}
-          </p>
+        <div className="wpay-mt-1 wpay-border-t wpay-border-gray-200 wpay-pt-1 wpay-flex wpay-justify-between wpay-font-semibold">
+          <span>Total</span>
+          <span className="wpay-text-[var(--wpay-primary)]">${amount.toLocaleString("es-CL")}</span>
         </div>
-      )}
+      </div>
 
       {/* Estado: idle → botón pagar + volver */}
       {status === "idle" && (

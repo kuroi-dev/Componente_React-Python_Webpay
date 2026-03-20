@@ -1,17 +1,28 @@
 import React, { useState } from "react";
 import ReactDOM from "react-dom/client";
-import { WebpayComponent, openWebpay } from "../src";
-import type { WebpayPayload, ConfirmTransactionResponse } from "../src";
+import { WebpayComponent } from "../src";
+import type { WebpayPayload } from "../src";
 
 function Demo() {
   const [orderId] = useState(`ord-${Date.now()}`);
   const [sessionId] = useState(`sess-${Date.now()}`);
 
   // Payload JSON con los datos de la transacción
+  // Los SKUs deben coincidir con los registrados en la tabla products del backend
   const payload: WebpayPayload = {
     buyOrder: orderId,
     sessionId: sessionId,
     amount: 15000,
+    customerName: "Cliente de prueba",
+    items: [
+      { sku: "PROD-A", name: "Producto A", quantity: 1, unitPrice: 3000 },
+      { sku: "PROD-B", name: "Producto B", quantity: 2, unitPrice: 1500 },
+      { sku: "PROD-C", name: "Producto C", quantity: 1, unitPrice: 2000 },
+      { sku: "PROD-D", name: "Producto D", quantity: 3, unitPrice: 1000 },
+      { sku: "PROD-E", name: "Producto E", quantity: 1, unitPrice: 1500 },
+      { sku: "PROD-F", name: "Producto F", quantity: 1, unitPrice: 1500 },
+      { sku: "PROD-G", name: "Producto G", quantity: 2, unitPrice: 500 },
+    ],
   };
 
   return (

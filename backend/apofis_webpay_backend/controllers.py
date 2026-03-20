@@ -9,7 +9,7 @@ from transbank.common.integration_type import IntegrationType
 from transbank.common.options import WebpayOptions
 
 from .config import get_settings
-from .models import Transaction
+from .models import Transaction, Product
 from .schemas import (
     CreateTransactionRequest,
     CreateTransactionResponse,
@@ -39,21 +39,76 @@ def _get_webpay_tx() -> WebpayTransaction:
     return WebpayTransaction(options)
 
 
+def _validate_amount_against_products(
+    items: list, amount_from_frontend: float, db: Session
+) -> float:
+    """
+    Valida que el monto enviado por el frontend coincida con los
+    precios reales de los productos en la BD.
+
+    Retorna el monto real calculado si coincide.
+    Lanza ValueError si no coincide o si algún SKU no existe.
+    """
+    real_total = 0.0
+    errors = []
+
+    for item in items:
+        product = db.query(Product).filter(
+            Product.sku == item.sku,
+            Product.active == True,
+        ).first()
+
+        if not product:
+            errors.append(f"SKU '{item.sku}' no encontrado o inactivo")
+            continue
+
+        real_total += product.price * item.quantity
+
+    if errors:
+        raise ValueError(
+            "Productos no válidos: " + "; ".join(errors)
+        )
+
+    # Comparar con tolerancia de centavos (flotantes)
+    if abs(real_total - amount_from_frontend) > 0.01:
+        logger.critical(
+            "ALERTA SEGURIDAD: Monto manipulado. "
+            "amount_frontend=%.2f amount_real=%.2f",
+            amount_from_frontend,
+            real_total,
+        )
+        raise ValueError(
+            f"El monto enviado (${amount_from_frontend:,.0f}) no coincide "
+            f"con el precio real de los productos (${real_total:,.0f}). "
+            "Transacción rechazada."
+        )
+
+    return real_total
+
+
 def create_transaction(
     data: CreateTransactionRequest, db: Session
 ) -> CreateTransactionResponse:
     """
-    Crea una transacción en Webpay y persiste en BD.
+    Crea una transacción en Webpay.
 
-    1. Registra la transacción con estado CREATED.
-    2. Llama al SDK de Transbank para obtener token y URL.
-    3. Actualiza el token en BD.
+    1. Valida los SKUs y precios contra la tabla de productos.
+    2. Compara el monto del frontend con el total real.
+    3. Si coinciden, crea la transacción en Transbank.
+    4. Si no coinciden, rechaza con error.
     """
-    # Persistir en BD
+    # ── Validar precios reales ───────────────────────────────────────
+    validated_amount = _validate_amount_against_products(
+        items=data.items,
+        amount_from_frontend=data.amount,
+        db=db,
+    )
+
+    # Persistir transacción en BD
     db_transaction = Transaction(
         buy_order=data.buy_order,
         session_id=data.session_id,
-        amount=data.amount,
+        amount=validated_amount,
         return_url=data.return_url,
         status="CREATED",
     )
@@ -62,17 +117,17 @@ def create_transaction(
     db.refresh(db_transaction)
 
     logger.info(
-        "Creando transacción Webpay: buy_order=%s amount=%s",
+        "Creando transacción Webpay: buy_order=%s amount=%s (validado contra BD)",
         data.buy_order,
-        data.amount,
+        validated_amount,
     )
 
-    # Crear transacción en Transbank
+    # Crear transacción en Transbank con el monto validado
     tx = _get_webpay_tx()
     response = tx.create(
         buy_order=data.buy_order,
         session_id=data.session_id,
-        amount=data.amount,
+        amount=validated_amount,
         return_url=data.return_url,
     )
 

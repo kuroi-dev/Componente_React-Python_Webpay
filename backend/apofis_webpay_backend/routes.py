@@ -25,7 +25,10 @@ router = APIRouter(tags=["Webpay"])
     response_model=CreateTransactionResponse,
     responses={400: {"model": ErrorResponse}, 500: {"model": ErrorResponse}},
     summary="Crear transacción Webpay",
-    description="Genera un token y URL de Webpay para redirigir al usuario.",
+    description=(
+        "Inicia el pago. Valida los SKUs y precios contra la BD. "
+        "Si el monto del frontend no coincide con los precios reales, rechaza la transacción."
+    ),
 )
 async def create_transaction_endpoint(
     data: CreateTransactionRequest,
@@ -33,6 +36,8 @@ async def create_transaction_endpoint(
 ) -> CreateTransactionResponse:
     try:
         return create_transaction(data, db)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.exception("Error creando transacción: %s", str(e))
         raise HTTPException(status_code=500, detail=f"Error al crear transacción: {str(e)}")
