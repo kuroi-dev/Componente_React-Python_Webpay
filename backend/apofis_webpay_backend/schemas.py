@@ -28,7 +28,7 @@ class CreateTransactionRequest(BaseModel):
     session_id: str = Field(
         ..., min_length=1, max_length=64, description="ID de sesión"
     )
-    amount: float = Field(..., gt=0, description="Monto total enviado por el frontend (CLP)")
+    amount: int = Field(..., gt=0, description="Monto total enviado por el frontend (CLP, sin decimales)")
     items: List[OrderItem] = Field(
         ..., min_length=1, description="Lista de productos (SKU + cantidad)"
     )
@@ -58,7 +58,7 @@ class ConfirmTransactionResponse(BaseModel):
     """Respuesta al confirmar una transacción."""
 
     status: str
-    amount: float
+    amount: int
     authorization_code: str
     buy_order: str
     session_id: str
@@ -75,7 +75,7 @@ class TransactionDetail(BaseModel):
     id: int
     buy_order: str
     session_id: str
-    amount: float
+    amount: int
     token: Optional[str] = None
     status: str
     authorization_code: Optional[str] = None

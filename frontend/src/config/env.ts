@@ -10,6 +10,7 @@ import type { WebpayTheme } from "../types";
 // Acceso dinámico (bracket notation) no funciona → se lee cada variable directamente.
 const env = {
   apiUrl: import.meta.env.VITE_WEBPAY_API_URL as string | undefined,
+  apiToken: import.meta.env.VITE_WEBPAY_API_TOKEN as string | undefined,
   logoUrl: import.meta.env.VITE_WEBPAY_LOGO_URL as string | undefined,
   logoSize: import.meta.env.VITE_WEBPAY_LOGO_SIZE as string | undefined,
   returnUrl: import.meta.env.VITE_WEBPAY_RETURN_URL as string | undefined,
@@ -26,6 +27,9 @@ const env = {
 export const envConfig = {
   get apiUrl(): string {
     return env.apiUrl || "undefined";
+  },
+  get apiToken(): string {
+    return env.apiToken || "";
   },
   get logoUrl(): string {
     return env.logoUrl || "undefined";

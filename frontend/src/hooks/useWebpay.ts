@@ -5,15 +5,23 @@ import type {
   ConfirmTransactionRequest,
   ConfirmTransactionResponse,
 } from "../types";
+import { envConfig } from "../config/env";
 
-const DEFAULT_HEADERS = {
-  "Content-Type": "application/json",
-};
+function getHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = envConfig.apiToken;
+  if (token) {
+    headers["X-API-Token"] = token;
+  }
+  return headers;
+}
 
 async function postJson<TReq, TRes>(url: string, body: TReq): Promise<TRes> {
   const response = await fetch(url, {
     method: "POST",
-    headers: DEFAULT_HEADERS,
+    headers: getHeaders(),
     body: JSON.stringify(body),
   });
 

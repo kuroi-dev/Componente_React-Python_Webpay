@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     API_KEY: str = "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C"
     ENVIRONMENT: str = "integration"  # "integration" | "production"
 
+    # Token de autenticación API (compartido entre front y back)
+    API_TOKEN: str = "apofis-webpay-default-token-change-me"
+
     # Base de datos
     DATABASE_URL: str = "sqlite:///./webpay_transactions.db"
 

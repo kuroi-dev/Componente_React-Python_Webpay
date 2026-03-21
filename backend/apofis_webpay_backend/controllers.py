@@ -9,7 +9,7 @@ from transbank.common.integration_type import IntegrationType
 from transbank.common.options import WebpayOptions
 
 from .config import get_settings
-from .models import Transaction, Product
+from .models import Transaction, Product, OrderItem
 from .schemas import (
     CreateTransactionRequest,
     CreateTransactionResponse,
@@ -40,17 +40,18 @@ def _get_webpay_tx() -> WebpayTransaction:
 
 
 def _validate_amount_against_products(
-    items: list, amount_from_frontend: float, db: Session
-) -> float:
+    items: list, amount_from_frontend: int, db: Session
+) -> tuple[int, list[dict]]:
     """
     Valida que el monto enviado por el frontend coincida con los
     precios reales de los productos en la BD.
 
-    Retorna el monto real calculado si coincide.
+    Retorna (monto_real, lista_de_items_validados) si coincide.
     Lanza ValueError si no coincide o si algún SKU no existe.
     """
-    real_total = 0.0
+    real_total = 0
     errors = []
+    validated_items = []
 
     for item in items:
         product = db.query(Product).filter(
@@ -62,26 +63,35 @@ def _validate_amount_against_products(
             errors.append(f"SKU '{item.sku}' no encontrado o inactivo")
             continue
 
-        real_total += product.price * item.quantity
+        subtotal = product.price * item.quantity
+        real_total += subtotal
+        validated_items.append({
+            "sku": product.sku,
+            "product_name": product.name,
+            "quantity": item.quantity,
+            "unit_price": product.price,
+            "subtotal": subtotal,
+        })
 
     if errors:
         raise ValueError(
             "Productos no válidos: " + "; ".join(errors)
         )
 
-    # Comparar con tolerancia de centavos (flotantes)
-    if abs(real_total - amount_from_frontend) > 0.01:
+    if real_total != amount_from_frontend:
         logger.critical(
             "ALERTA SEGURIDAD: Monto manipulado. "
-            "amount_frontend=%.2f amount_real=%.2f",
+            "amount_frontend=%d amount_real=%d",
             amount_from_frontend,
             real_total,
         )
         raise ValueError(
-            f"El monto enviado (${amount_from_frontend:,.0f}) no coincide "
-            f"con el precio real de los productos (${real_total:,.0f}). "
+            f"El monto enviado (${amount_from_frontend:,}) no coincide "
+            f"con el precio real de los productos (${real_total:,}). "
             "Transacción rechazada."
         )
+
+    return real_total, validated_items
 
     return real_total
 
@@ -98,11 +108,31 @@ def create_transaction(
     4. Si no coinciden, rechaza con error.
     """
     # ── Validar precios reales ───────────────────────────────────────
-    validated_amount = _validate_amount_against_products(
+    validated_amount, validated_items = _validate_amount_against_products(
         items=data.items,
         amount_from_frontend=data.amount,
         db=db,
     )
+
+    # ── Prevenir transacciones duplicadas ─────────────────────────────
+    existing = (
+        db.query(Transaction)
+        .filter(
+            Transaction.buy_order == data.buy_order,
+            Transaction.status.in_(["CREATED", "PENDING", "AUTHORIZED"]),
+        )
+        .first()
+    )
+    if existing:
+        logger.warning(
+            "Transacción duplicada: buy_order=%s ya existe con status=%s",
+            data.buy_order,
+            existing.status,
+        )
+        raise ValueError(
+            f"Ya existe una transacción activa para la orden '{data.buy_order}'. "
+            "No se puede crear una duplicada."
+        )
 
     # Persistir transacción en BD
     db_transaction = Transaction(
@@ -113,6 +143,19 @@ def create_transaction(
         status="CREATED",
     )
     db.add(db_transaction)
+    db.flush()  # Obtener el ID sin commit todavía
+
+    # Persistir items de la orden (snapshot de precios)
+    for vi in validated_items:
+        db.add(OrderItem(
+            transaction_id=db_transaction.id,
+            sku=vi["sku"],
+            product_name=vi["product_name"],
+            quantity=vi["quantity"],
+            unit_price=vi["unit_price"],
+            subtotal=vi["subtotal"],
+        ))
+
     db.commit()
     db.refresh(db_transaction)
 

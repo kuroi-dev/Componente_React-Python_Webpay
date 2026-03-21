@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_WEBPAY_API_URL?: string;
+  readonly VITE_WEBPAY_API_TOKEN?: string;
   readonly VITE_WEBPAY_LOGO_URL?: string;
   readonly VITE_WEBPAY_LOGO_SIZE?: string;
   readonly VITE_WEBPAY_RETURN_URL?: string;

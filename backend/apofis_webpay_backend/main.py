@@ -1,5 +1,6 @@
 """Aplicación FastAPI principal con seguridad, CORS y rate limiting."""
 
+import asyncio
 import logging
 
 from fastapi import FastAPI, Request
@@ -10,8 +11,9 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
 from .config import get_settings
-from .database import init_db
+from .database import init_db, SessionLocal
 from .routes import router
+from .tasks import expire_stale_transactions
 
 # ── Logging ──────────────────────────────────────────────────────────
 
@@ -48,7 +50,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.CORS_ORIGINS,
         allow_credentials=True,
         allow_methods=["GET", "POST"],
-        allow_headers=["*"],
+        allow_headers=["Content-Type", "X-API-Token"],
         max_age=600,
     )
 
@@ -73,6 +75,23 @@ def create_app() -> FastAPI:
         logger.info(
             "Aplicación iniciada en modo: %s", settings.ENVIRONMENT
         )
+        # Iniciar limpieza periódica de transacciones expiradas
+        asyncio.create_task(_cleanup_loop())
+
+    async def _cleanup_loop():
+        """Ejecuta la limpieza de transacciones cada 5 minutos."""
+        while True:
+            await asyncio.sleep(300)  # 5 minutos
+            try:
+                db = SessionLocal()
+                try:
+                    count = expire_stale_transactions(db)
+                    if count > 0:
+                        logger.info("Limpieza periódica: %d transacciones expiradas", count)
+                finally:
+                    db.close()
+            except Exception as e:
+                logger.error("Error en limpieza periódica: %s", str(e))
 
     # ── Health check ─────────────────────────────────────────────────
     @app.get("/health", tags=["Health"])
